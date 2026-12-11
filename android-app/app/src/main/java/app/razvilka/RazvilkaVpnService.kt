@@ -73,7 +73,8 @@ class RazvilkaVpnService : VpnService() {
         NativeBridge.nativeInit(filesDir.absolutePath)
         ConfigStore.ensureGeoip(this)
         val cfg = ConfigStore.load(this)
-        if (cfg.host.isBlank() || cfg.password.isBlank() || cfg.vkHashes.isBlank()) {
+        val vkReady = if (cfg.vkAuthMode == "auto_js") cfg.vkToken.isNotBlank() else cfg.vkHashes.isNotBlank()
+        if (cfg.host.isBlank() || cfg.password.isBlank() || !vkReady) {
             stopSelfCleanly()
             return
         }

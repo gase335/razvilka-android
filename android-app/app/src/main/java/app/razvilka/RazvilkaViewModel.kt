@@ -30,6 +30,8 @@ class RazvilkaViewModel(app: Application) : AndroidViewModel(app) {
     var fingerprint by mutableStateOf("firefox")
     var clientIds by mutableStateOf("8202606,6287487")
     var captchaMode by mutableStateOf("auto")
+    var vkAuthMode by mutableStateOf("anon")
+    var vkToken by mutableStateOf("")
 
     // ── маршрутизация ──
     var tunnelMode by mutableStateOf("blacklist")
@@ -77,6 +79,7 @@ class RazvilkaViewModel(app: Application) : AndroidViewModel(app) {
         serverName = c.serverName; host = c.host; port = c.port.toString()
         password = c.password; workers = c.workers; vkHashes = c.vkHashes
         fingerprint = c.fingerprint; clientIds = c.clientIds; captchaMode = c.captchaMode
+        vkAuthMode = c.vkAuthMode; vkToken = c.vkToken
         tunnelMode = c.tunnelMode
         list.clear(); list.addAll(c.list)
         proxyEnabled = c.proxyEnabled; proxyPort = c.proxyPort.toString()
@@ -97,6 +100,8 @@ class RazvilkaViewModel(app: Application) : AndroidViewModel(app) {
         fingerprint = fingerprint,
         clientIds = clientIds,
         captchaMode = captchaMode,
+        vkAuthMode = vkAuthMode,
+        vkToken = vkToken,
         tunnelMode = tunnelMode,
         list = list.toMutableList(),
         proxyEnabled = proxyEnabled,

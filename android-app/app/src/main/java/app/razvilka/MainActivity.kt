@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
@@ -237,13 +238,16 @@ private fun ServerScreen(vm: RazvilkaViewModel) {
         Field("Порт", vm.port, number = true) { vm.port = it.filter { c -> c.isDigit() } }
         Field("Пароль", vm.password) { vm.password = it }
 
-        OutlinedTextField(vm.vkHashes, { vm.vkHashes = it },
-            label = { Text("Хеши звонков VK") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp))
-        Text("Введено хешей: ${vm.enteredHashCount()}" +
-            if (vm.connected) " · используется: ${vm.activeHashes}" else "",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        VkAuthSection(vm)
+        if (vm.vkAuthMode != "auto_js") {
+            OutlinedTextField(vm.vkHashes, { vm.vkHashes = it },
+                label = { Text("Хеши звонков VK") },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp))
+            Text("Введено хешей: ${vm.enteredHashCount()}" +
+                if (vm.connected) " · используется: ${vm.activeHashes}" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
         Spacer(Modifier.height(4.dp))
         Text("Потоков: ${vm.workers}", style = MaterialTheme.typography.titleMedium)
@@ -264,6 +268,54 @@ private fun ServerScreen(vm: RazvilkaViewModel) {
         SwitchRow("Автоперезапуск сервера", vm.autoRestart) { vm.autoRestart = it }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** Режим входа в VK: анонимно по хешам или «Авто ВК» по токену аккаунта. */
+@Composable
+private fun VkAuthSection(vm: RazvilkaViewModel) {
+    val ctx = LocalContext.current
+    val login = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val token = r.data?.getStringExtra(VkLoginActivity.EXTRA_TOKEN)
+        if (r.resultCode == android.app.Activity.RESULT_OK && !token.isNullOrBlank()) {
+            vm.vkToken = token
+            vm.persist()
+            toast(ctx, "Вход в VK выполнен")
+        } else {
+            val err = r.data?.getStringExtra(VkLoginActivity.EXTRA_ERROR)
+            if (!err.isNullOrBlank()) toast(ctx, err)
+        }
+    }
+    val modes = listOf("anon" to "Анонимно (хеши)", "auto_js" to "Авто ВК (аккаунт)")
+    Text("Вход в звонки VK", style = MaterialTheme.typography.titleMedium)
+    modes.forEach { (v, label) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = vm.vkAuthMode == v, onClick = { vm.vkAuthMode = v })
+            Text(label)
+        }
+    }
+    if (vm.vkAuthMode != "auto_js") return
+    Text("Звонок создаёт ваш аккаунт VK, хеши не нужны. Обходит ошибку 960 " +
+        "«анонимные звонки запрещены». Лучше завести отдельный аккаунт.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(if (vm.vkToken.isBlank()) "Токен: нет" else "Токен: есть",
+        style = MaterialTheme.typography.bodyMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { login.launch(Intent(ctx, VkLoginActivity::class.java)) }) {
+            Text(if (vm.vkToken.isBlank()) "Войти в VK" else "Войти заново")
+        }
+        if (vm.vkToken.isNotBlank()) {
+            OutlinedButton(onClick = {
+                vm.vkToken = ""
+                VkLoginActivity.clearCookies()
+                vm.persist()
+            }) { Text("Выйти") }
+        }
+    }
+    OutlinedTextField(vm.vkToken, { vm.vkToken = VkLoginActivity.extractToken(it) ?: it.trim() },
+        label = { Text("…или вставьте токен / ссылку с access_token") },
+        modifier = Modifier.fillMaxWidth(), singleLine = true,
+        visualTransformation = PasswordVisualTransformation())
 }
 
 // ───────────────────────── страница 3: Маршруты ─────────────────────────

@@ -54,6 +54,8 @@ object ConfigStore {
             .put("fingerprint", c.fingerprint)
             .put("clientIds", c.clientIds)
             .put("captchaMode", c.captchaMode)
+            .put("vkAuthMode", c.vkAuthMode)
+            .put("vkToken", c.vkToken)
             .put("tunnelMode", c.tunnelMode)
             .put("captureIpv6", c.captureIpv6)
             .put("autoRestart", c.autoRestart)
@@ -92,6 +94,8 @@ object ConfigStore {
             fingerprint = o.optString("fingerprint", "firefox"),
             clientIds = o.optString("clientIds", "8202606,6287487"),
             captchaMode = o.optString("captchaMode", "auto"),
+            vkAuthMode = o.optString("vkAuthMode", "anon"),
+            vkToken = o.optString("vkToken", ""),
             tunnelMode = o.optString("tunnelMode", "blacklist"),
             list = list,
             proxyEnabled = o.optBoolean("proxyEnabled", false),

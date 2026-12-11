@@ -422,10 +422,13 @@ impl Engine {
         for n in &plan_notes {
             rlog!("[ЗАПУСК] {n}");
         }
+        if config.vk.is_auto_js() && config.vk.js_token.trim().is_empty() {
+            anyhow::bail!("режим «Авто ВК»: нет токена VK — войдите в VK или вставьте токен на странице «Сервер»");
+        }
         if specs.is_empty() {
             anyhow::bail!("ни одной записи не хватило хешей звонков VK — добавьте хеши на странице «Серверы»");
         }
-        for spec in &specs {
+        for spec in specs.iter().filter(|s| s.args.vk_hash_mode != "auto_js") {
             if spec.args.vk.trim().is_empty() {
                 anyhow::bail!("для «{}» нет хешей звонков VK — добавьте их на странице «Серверы»", spec.name);
             }
@@ -898,10 +901,13 @@ pub fn plan_sessions_with_notes(config: &AppConfig) -> (Vec<SessionSpec>, Vec<St
     };
     let workers_req: Vec<usize> = groups.iter().map(|(_, m)| m.iter().map(|p| p.workers.max(9) as usize).sum::<usize>().min(MAX_WORKERS)).collect();
     let need: Vec<usize> = workers_req.iter().map(|w| w.div_ceil(WORKERS_PER_HASH).clamp(1, MAX_HASHES_PER_SESSION)).collect();
+    let auto_js = config.vk.is_auto_js();
     let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut assigned: Vec<Vec<String>> = vec![Vec::new(); groups.len()];
+    // «Авто ВК»: звонок создаёт ядро по токену аккаунта, хеши не раздаём
+    let hash_groups = if auto_js { 0 } else { groups.len() };
     // 1) Свои хеши записей — только тем, кто вписал их первым
-    for (gi, (_, members)) in groups.iter().enumerate() {
+    for (gi, (_, members)) in groups.iter().enumerate().take(hash_groups) {
         let mut own: Vec<String> = Vec::new();
         for m in members {
             for h in normalize_hashes(&m.hashes) {
@@ -924,8 +930,12 @@ pub fn plan_sessions_with_notes(config: &AppConfig) -> (Vec<SessionSpec>, Vec<St
         }
     }
     // 2) Общие хеши — по одному по кругу тем, у кого своих нет
-    let mut pool: std::collections::VecDeque<String> = normalize_hashes(&config.vk.hashes).into_iter().filter(|h| !used.contains(h)).collect();
-    let wants: Vec<usize> = (0..groups.len()).filter(|&gi| assigned[gi].is_empty()).collect();
+    let mut pool: std::collections::VecDeque<String> = if auto_js {
+        Default::default()
+    } else {
+        normalize_hashes(&config.vk.hashes).into_iter().filter(|h| !used.contains(h)).collect()
+    };
+    let wants: Vec<usize> = (0..hash_groups).filter(|&gi| assigned[gi].is_empty()).collect();
     loop {
         let mut gave = false;
         for &gi in &wants {
@@ -951,7 +961,7 @@ pub fn plan_sessions_with_notes(config: &AppConfig) -> (Vec<SessionSpec>, Vec<St
             notes.push(format!("«{name}» не запущена: не хватило свободных хешей звонков VK (каждой записи нужен свой хеш)"));
             continue;
         }
-        let cap = (hashes.len().max(1) * WORKERS_PER_HASH).min(MAX_WORKERS);
+        let cap = if auto_js { MAX_WORKERS } else { (hashes.len().max(1) * WORKERS_PER_HASH).min(MAX_WORKERS) };
         let workers = (workers_req[gi].min(cap) / 9).max(1) * 9;
         if workers < workers_req[gi] && !hashes.is_empty() {
             notes.push(format!("«{name}»: {workers} потоков вместо {} — хешей {} (по {WORKERS_PER_HASH} потоков на хеш)", workers_req[gi], hashes.len()));
@@ -969,21 +979,21 @@ pub fn plan_sessions_with_notes(config: &AppConfig) -> (Vec<SessionSpec>, Vec<St
             port: String::new(),
             listen: "127.0.0.1:0".into(),
             vk: hashes.join(","),
-            // Только ручные хеши: без входа в аккаунт VK
-            vk_hash_mode: "manual".into(),
+            // Ручные хеши (анонимно) либо «Авто ВК» по токену аккаунта
+            vk_hash_mode: if auto_js { "auto_js" } else { "manual" }.into(),
             peer,
             workers,
-            allow_hash_redistribution: false,
+            allow_hash_redistribution: auto_js,
             device_id: derive_device_id(&config.device_id, key),
             password: first.password.clone(),
-            vk_auth_mode: "vkcalls".into(),
+            vk_auth_mode: if auto_js { "auto_js" } else { "vkcalls" }.into(),
             captcha_mode: config.vk.captcha_mode.clone(),
             fingerprint: config.vk.fingerprint.to_lowercase(),
             client_ids: config.vk.client_ids.clone(),
             obfs: "audio".into(),
             generation: now + index as u64,
             salt,
-            vk_js_token: String::new(),
+            vk_js_token: if auto_js { config.vk.js_token.trim().to_owned() } else { String::new() },
         };
         specs.push(SessionSpec {
             index,
@@ -1002,6 +1012,22 @@ mod tests {
 
     fn profile(host: &str, workers: u32, hashes: &str) -> Profile {
         Profile { host: host.into(), port: 443, password: "pw".into(), workers, hashes: hashes.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn auto_js_ignores_hashes_and_passes_token() {
+        let mut c = AppConfig::default();
+        c.vk.hashes = "g1,g2".into();
+        c.vk.auth_mode = "auto_js".into();
+        c.vk.js_token = " tok ".into();
+        c.profiles = vec![profile("h", 81, "")];
+        let (specs, notes) = plan_sessions_with_notes(&c);
+        assert!(notes.is_empty());
+        assert_eq!(specs.len(), 1);
+        let a = &specs[0].args;
+        assert_eq!((a.vk.as_str(), a.vk_hash_mode.as_str(), a.vk_auth_mode.as_str(), a.vk_js_token.as_str()), ("", "auto_js", "auto_js", "tok"));
+        assert!(a.allow_hash_redistribution);
+        assert_eq!(a.workers, 81);
     }
 
     #[test]

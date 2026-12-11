@@ -33,6 +33,8 @@ data class RazvilkaConfig(
     var fingerprint: String = "firefox",
     var clientIds: String = "8202606,6287487",
     var captchaMode: String = "auto",      // auto | rjs | wv
+    var vkAuthMode: String = "anon",       // anon (хеши) | auto_js («Авто ВК» по токену)
+    var vkToken: String = "",
     // Split-tunnel
     var tunnelMode: String = "blacklist",  // full | whitelist | blacklist
     var list: MutableList<RouteEntry> = mutableListOf(),
@@ -76,7 +78,9 @@ data class RazvilkaConfig(
                 .put("hashes", vkHashes.trim())
                 .put("fingerprint", fingerprint)
                 .put("client_ids", clientIds)
-                .put("captcha_mode", captchaMode),
+                .put("captcha_mode", captchaMode)
+                .put("auth_mode", vkAuthMode)
+                .put("js_token", vkToken.trim()),
         )
 
         val entries = JSONArray()
