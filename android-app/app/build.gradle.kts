@@ -57,12 +57,14 @@ cargo {
     // Путь к Rust-крейту JNI-моста относительно каталога этого модуля (app/).
     module = "../../android-jni"
     libname = "razvilka_android"
-    // ABI сборки. По умолчанию только arm64 (почти все телефоны/планшеты с ~2017):
-    // каждый ABI заново компилирует aws-lc/rustls/tokio, поэтому меньше ABI = в разы
-    // быстрее. Переопределить: ./gradlew assembleDebug -PrustTargets=arm64,x86_64
-    //   arm64 — реальные устройства, x86_64 — эмулятор, arm — старые телефоны, x86 — старый эмулятор.
-    targets = (project.findProperty("rustTargets") as String?)?.split(",")
-        ?: listOf("arm64")
+    // ABI сборки: универсальный APK под все процессоры Android —
+    //   arm64 (современные телефоны), arm (старые 32-битные), x86_64 и x86
+    //   (эмуляторы, Chromebook, планшеты на Intel).
+    // CI передаёт -PrustTargets=arm64 (наследие), поэтому список задаётся
+    // свойством rustAbis; сузить для быстрой локальной сборки:
+    //   ./gradlew assembleDebug -PrustAbis=arm64
+    targets = (project.findProperty("rustAbis") as String?)?.split(",")
+        ?: listOf("arm64", "arm", "x86_64", "x86")
     profile = "release"
     // minSdk для нативной части — совпадает с android.defaultConfig.minSdk.
     apiLevel = 24
