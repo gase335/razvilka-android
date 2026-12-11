@@ -33,6 +33,9 @@ class RazvilkaViewModel(app: Application) : AndroidViewModel(app) {
     var vkAuthMode by mutableStateOf("anon")
     var vkToken by mutableStateOf("")
 
+    // ── установка сервера на VPS ──
+    val deploy = DeployForm()
+
     // ── маршрутизация ──
     var tunnelMode by mutableStateOf("blacklist")
     val list = mutableStateListOf<RouteEntry>()
@@ -70,6 +73,8 @@ class RazvilkaViewModel(app: Application) : AndroidViewModel(app) {
     val connected: Boolean get() = tunnelState == "on" || tunnelState == "starting"
 
     init {
+        DeployManager.init(app)
+        deploy.load(app)
         load()
         startPolling()
     }
@@ -120,6 +125,15 @@ class RazvilkaViewModel(app: Application) : AndroidViewModel(app) {
         ConfigStore.save(getApplication(), cfg)
         // Горячее применение, если ядро уже работает.
         try { NativeBridge.nativeSetConfig(cfg.toJson()) } catch (e: Exception) {}
+    }
+
+    /** Подставить только что установленный на VPS сервер в настройки подключения. */
+    fun applyDeployedServer(host: String, port: Int, password: String) {
+        this.host = host
+        this.port = port.toString()
+        this.password = password
+        if (serverName.isBlank()) serverName = host
+        persist()
     }
 
     fun applyLink(link: String): Boolean {

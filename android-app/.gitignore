@@ -6,3 +6,8 @@ build/
 .DS_Store
 /captures
 app/.cxx/
+# Сервер CSQTT 2.1.9 — скачивает tools/fetch_server_assets.sh
+app/src/main/assets/deploy.sh
+app/src/main/assets/csqtt-linux-*
+app/src/main/assets/csqtt.server-provenance.json
+app/src/main/assets/licenses/
