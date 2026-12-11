@@ -297,17 +297,35 @@ impl ProxySettings {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct VkSettings {
-    /// Хеши (ссылки) звонков VK — вводятся вручную; вход в аккаунт VK не используется.
+    /// Хеши (ссылки) звонков VK — вводятся вручную (режим «anon»).
     pub hashes: String,
     pub fingerprint: String,
     pub client_ids: String,
     /// auto | rjs | wv — режим решения капчи ядром.
     pub captcha_mode: String,
+    /// anon — анонимный вход по хешам; auto_js — «Авто ВК»: звонок создаёт
+    /// аккаунт VK по токену, хеши не нужны.
+    pub auth_mode: String,
+    /// access_token аккаунта VK для режима auto_js.
+    pub js_token: String,
+}
+
+impl VkSettings {
+    pub fn is_auto_js(&self) -> bool {
+        self.auth_mode == "auto_js"
+    }
 }
 
 impl Default for VkSettings {
     fn default() -> Self {
-        Self { hashes: String::new(), fingerprint: "firefox".into(), client_ids: "8202606,6287487".into(), captcha_mode: "auto".into() }
+        Self {
+            hashes: String::new(),
+            fingerprint: "firefox".into(),
+            client_ids: "8202606,6287487".into(),
+            captcha_mode: "auto".into(),
+            auth_mode: "anon".into(),
+            js_token: String::new(),
+        }
     }
 }
 

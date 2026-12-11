@@ -32,6 +32,11 @@
             android:exported="false"
             android:label="@string/captcha_title" />
 
+        <activity
+            android:name=".VkLoginActivity"
+            android:exported="false"
+            android:label="Вход в VK" />
+
         <!-- Служба VPN. Тип specialUse: длительно живущий VPN-туннель. -->
         <service
             android:name=".RazvilkaVpnService"
