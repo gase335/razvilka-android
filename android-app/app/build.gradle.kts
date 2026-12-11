@@ -12,7 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "app.razvilka"
-        minSdk = 24
+        // 26: SSHJ (установка сервера на VPS) требует Android 8+.
+        minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
@@ -40,6 +41,11 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        resources.excludes += "/META-INF/INDEX.LIST"
+        resources.excludes += "/META-INF/DEPENDENCIES"
+        resources.excludes += "/META-INF/LICENSE.md"
+        resources.excludes += "/META-INF/NOTICE.md"
+        resources.excludes += "/META-INF/versions/9/OSGI-INF/MANIFEST.MF"
     }
 }
 
@@ -66,8 +72,16 @@ cargo {
 tasks.matching { it.name.matches(Regex("merge.*JniLibFolders")) }.configureEach {
     dependsOn("cargoBuild")
 }
+// Сервер CSQTT 2.1.9 для вкладки «VPS» (deploy.sh + csqtt-linux-*) — в git не
+// хранится, скачивается из официального релиза с проверкой sha256.
+val fetchServerAssets by tasks.registering(Exec::class) {
+    val script = rootProject.file("../tools/fetch_server_assets.sh")
+    onlyIf { !file("src/main/assets/csqtt-linux-arm64").exists() }
+    commandLine("bash", script.absolutePath)
+}
+
 tasks.named("preBuild").configure {
-    dependsOn("cargoBuild")
+    dependsOn("cargoBuild", fetchServerAssets)
 }
 
 dependencies {
@@ -83,4 +97,14 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
+
+    // Установка сервера на VPS по SSH (как в CSQTT v2.1.9)
+    implementation("com.hierynomus:sshj:0.38.0") {
+        exclude(group = "org.bouncycastle", module = "bcprov-jdk18on")
+        exclude(group = "org.bouncycastle", module = "bcpkix-jdk18on")
+        exclude(group = "org.bouncycastle", module = "bcutil-jdk18on")
+    }
+    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
+    implementation("org.bouncycastle:bcutil-jdk18on:1.85")
 }

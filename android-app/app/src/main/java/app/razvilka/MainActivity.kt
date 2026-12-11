@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
@@ -115,6 +116,7 @@ fun RazvilkaApp(vm: RazvilkaViewModel) {
         Tab("Сервер", Icons.Filled.Settings),
         Tab("Маршруты", Icons.Filled.List),
         Tab("Прокси", Icons.Filled.Share),
+        Tab("VPS", Icons.Filled.Build),
         Tab("Журнал", Icons.Filled.Info),
     )
 
@@ -138,6 +140,7 @@ fun RazvilkaApp(vm: RazvilkaViewModel) {
                 1 -> ServerScreen(vm)
                 2 -> RoutingScreen(vm)
                 3 -> ProxyScreen(vm)
+                4 -> DeployScreen(vm)
                 else -> LogScreen(vm)
             }
         }
