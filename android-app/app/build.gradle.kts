@@ -15,13 +15,33 @@ android {
         // 26: SSHJ (установка сервера на VPS) требует Android 8+.
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     // NDK, которым собирается Rust-крейт. Укажите установленную у вас версию
     // (Android Studio → SDK Manager → NDK (Side by side)).
     ndkVersion = "27.1.12297006"
+
+    // Постоянная debug-подпись: обновления ставятся поверх без удаления.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("razvilka-debug.p12")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    // Отдельный APK под каждый процессор + универсальный (все ABI).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            isUniversalApk = true
+        }
+    }
 
     buildTypes {
         release {
