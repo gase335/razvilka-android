@@ -277,15 +277,20 @@ private fun ServerScreen(vm: RazvilkaViewModel) {
 @Composable
 private fun VkAuthSection(vm: RazvilkaViewModel) {
     val ctx = LocalContext.current
+    var authError by remember { mutableStateOf<String?>(null) }
     val login = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val token = r.data?.getStringExtra(VkLoginActivity.EXTRA_TOKEN)
         if (r.resultCode == android.app.Activity.RESULT_OK && !token.isNullOrBlank()) {
             vm.vkToken = token
             vm.persist()
+            authError = null
             toast(ctx, "Вход в VK выполнен")
         } else {
             val err = r.data?.getStringExtra(VkLoginActivity.EXTRA_ERROR)
-            if (!err.isNullOrBlank()) toast(ctx, err)
+            if (!err.isNullOrBlank()) {
+                authError = err
+                Toast.makeText(ctx, err, Toast.LENGTH_LONG).show()
+            }
         }
     }
     val modes = listOf("anon" to "Анонимно (хеши)", "auto_js" to "Авто ВК (аккаунт)")
@@ -303,13 +308,22 @@ private fun VkAuthSection(vm: RazvilkaViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(if (vm.vkToken.isBlank()) "Токен: нет" else "Токен: есть",
         style = MaterialTheme.typography.bodyMedium)
+    if (!authError.isNullOrBlank()) {
+        Text(authError!!,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error)
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { login.launch(Intent(ctx, VkLoginActivity::class.java)) }) {
+        Button(onClick = {
+            authError = null
+            login.launch(Intent(ctx, VkLoginActivity::class.java))
+        }) {
             Text(if (vm.vkToken.isBlank()) "Войти в VK" else "Войти заново")
         }
         if (vm.vkToken.isNotBlank()) {
             OutlinedButton(onClick = {
                 vm.vkToken = ""
+                authError = null
                 VkLoginActivity.clearCookies()
                 vm.persist()
             }) { Text("Выйти") }

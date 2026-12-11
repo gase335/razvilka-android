@@ -35,6 +35,8 @@
         <activity
             android:name=".VkLoginActivity"
             android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
             android:label="Вход в VK" />
 
         <!-- Служба VPN. Тип specialUse: длительно живущий VPN-туннель. -->
