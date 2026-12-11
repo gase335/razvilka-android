@@ -14,13 +14,33 @@ android {
         applicationId = "app.razvilka"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     // NDK, которым собирается Rust-крейт. Укажите установленную у вас версию
     // (Android Studio → SDK Manager → NDK (Side by side)).
     ndkVersion = "27.1.12297006"
+
+    // Постоянная debug-подпись: обновления ставятся поверх без удаления.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("razvilka-debug.p12")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    // Отдельный APK под каждый процессор + универсальный (все ABI).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            isUniversalApk = true
+        }
+    }
 
     buildTypes {
         release {
@@ -55,8 +75,8 @@ cargo {
     // каждый ABI заново компилирует aws-lc/rustls/tokio, поэтому меньше ABI = в разы
     // быстрее. Переопределить: ./gradlew assembleDebug -PrustTargets=arm64,x86_64
     //   arm64 — реальные устройства, x86_64 — эмулятор, arm — старые телефоны, x86 — старый эмулятор.
-    targets = (project.findProperty("rustTargets") as String?)?.split(",")
-        ?: listOf("arm64")
+    targets = (project.findProperty("rustAbis") as String?)?.split(",")
+        ?: listOf("arm64", "arm", "x86_64", "x86")
     profile = "release"
     // minSdk для нативной части — совпадает с android.defaultConfig.minSdk.
     apiLevel = 24
